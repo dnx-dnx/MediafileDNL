@@ -9,7 +9,7 @@
 
 const CONFIG = {
   API_URL: "https://m-e2a5ediafile-dnl.danny941117.workers.dev",
-  VERSION: "1.9.6",
+  VERSION: "1.9.8",
   // Capacidad de referencia del almacenamiento B2 gratuito que estamos usando.
   // Si el bucket tiene otra capacidad, cambia solamente este valor.
   STORAGE_LIMIT_BYTES: 10 * 1024 * 1024 * 1024,
@@ -2162,6 +2162,16 @@ async function uploadFiles(files) {
   }
 
 
+  const oversized = Array.from(files).filter(file => file.size > CONFIG.MAX_UPLOAD_FILE_BYTES);
+  if (oversized.length) {
+    const names = oversized.map(file => file.name).slice(0, 3).join(", ");
+    const extra = oversized.length > 3 ? ` y ${oversized.length - 3} más` : "";
+    const limitMb = Math.round(CONFIG.MAX_UPLOAD_FILE_BYTES / 1024 / 1024);
+    log("SUBIDA BLOQUEADA: archivo demasiado grande", { archivos: oversized.map(file => ({ name: file.name, size: file.size })) });
+    alert(`No se puede subir: ${names}${extra}. El límite por archivo en esta interfaz es ${limitMb} MB.`);
+    return;
+  }
+
   for (
     const file of files
   ) {
@@ -2719,7 +2729,7 @@ async function renderVideoLightbox() {
     const response = await fetch(getFileUrl(file), {
       method: "GET",
       mode: "cors",
-      credentials: "omit",
+      credentials: "include",
       cache: "no-store"
     });
 
@@ -3314,21 +3324,53 @@ if (navGallery) {
 }
 
 
-const navConfig =
-  $("#navConfig");
+const navConfig = $("#navConfig");
 
-if (navConfig) {
-
-  navConfig.addEventListener(
-    "click",
-    () => {
-
-      alert(
-        "Configuración avanzada de Mediafile DNL."
-      );
+function openMediafileSettings() {
+  let overlay = document.getElementById("mediafileSettings");
+  if (overlay) return;
+  overlay = document.createElement("div");
+  overlay.id = "mediafileSettings";
+  overlay.className = "mf-settings-overlay";
+  overlay.innerHTML = `
+    <section class="mf-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="mfSettingsTitle">
+      <header><div><small>MEDIAFILE DNL</small><h2 id="mfSettingsTitle">Configuración</h2></div><button type="button" data-mf-close aria-label="Cerrar">×</button></header>
+      <div class="mf-settings-body">
+        <div class="mf-setting-row"><div><b>Estado de conexión</b><small>Comprobar sesión y actualizar archivos</small></div><button type="button" data-mf-refresh>Actualizar</button></div>
+        <div class="mf-setting-row"><div><b>Diagnóstico</b><small>Mostrar u ocultar el registro técnico</small></div><button type="button" data-mf-diagnostic>Alternar</button></div>
+        <div class="mf-setting-row"><div><b>Movimiento reducido</b><small>Desactivar animaciones decorativas</small></div><button type="button" data-mf-motion>Alternar</button></div>
+        <div class="mf-settings-note">Versión de interfaz 1.9.8. Estos ajustes solo afectan este navegador; no modifican el almacenamiento ni el servidor.</div>
+      </div>
+    </section>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener("click", event => {
+    if (event.target === overlay || event.target.closest("[data-mf-close]")) { overlay.remove(); return; }
+    if (event.target.closest("[data-mf-refresh]")) {
+      const button = event.target.closest("[data-mf-refresh]");
+      button.disabled = true; button.textContent = "Actualizando…";
+      Promise.resolve(loadFiles()).finally(() => { if (button.isConnected) { button.disabled = false; button.textContent = "Actualizar"; } });
     }
-  );
+    if (event.target.closest("[data-mf-diagnostic]")) {
+      const diagnostic = document.querySelector(".diagnostic");
+      if (diagnostic) diagnostic.hidden = !diagnostic.hidden;
+    }
+    if (event.target.closest("[data-mf-motion]")) document.documentElement.classList.toggle("mf-reduced-motion");
+  });
+  overlay.addEventListener("keydown", event => { if (event.key === "Escape") overlay.remove(); });
 }
+
+if (navConfig) navConfig.addEventListener("click", openMediafileSettings);
+
+const navHome = $("#navHome");
+if (navHome) navHome.addEventListener("click", () => {
+  activeFilter = "all"; activePhotoDay = null;
+  const gallery = $("#galleryPanel"); if (gallery) gallery.hidden = true;
+  const panel = document.querySelector(".panel"); if (panel) panel.style.display = "";
+  document.querySelectorAll(".bottom-nav button").forEach(button => button.classList.remove("active"));
+  navHome.classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  renderFiles();
+});
 
 
 
@@ -3634,3 +3676,25 @@ document.addEventListener("click", event => {
   }
 }, true);
 
+
+
+(function injectMediafileSettingsStyles() {
+  if (document.getElementById("mediafile-settings-styles")) return;
+  const style = document.createElement("style");
+  style.id = "mediafile-settings-styles";
+  style.textContent = `
+    .mf-settings-overlay{position:fixed;inset:0;z-index:100100;display:grid;place-items:center;padding:16px;background:rgba(1,6,14,.78);backdrop-filter:blur(12px)}
+    .mf-settings-dialog{width:min(520px,100%);max-height:88dvh;overflow:auto;border:1px solid rgba(82,216,255,.32);border-radius:22px;background:linear-gradient(145deg,#0b1b2c,#050c16);box-shadow:0 24px 80px rgba(0,0,0,.65);color:#edf7ff}
+    .mf-settings-dialog header{display:flex;align-items:center;justify-content:space-between;padding:18px;border-bottom:1px solid rgba(82,216,255,.16)}
+    .mf-settings-dialog header small{color:#52d8ff;letter-spacing:1.5px;font-size:9px;font-weight:800}
+    .mf-settings-dialog h2{margin:5px 0 0;font-size:22px}
+    .mf-settings-dialog header button{width:38px;height:38px;border:1px solid rgba(82,216,255,.2);border-radius:11px;background:#10243a;color:#fff;font-size:24px}
+    .mf-settings-body{padding:8px 18px 18px}
+    .mf-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid rgba(82,216,255,.1)}
+    .mf-setting-row b,.mf-setting-row small{display:block}.mf-setting-row b{font-size:13px}.mf-setting-row small{margin-top:4px;color:#8ba4b8;font-size:11px}
+    .mf-setting-row button{flex:0 0 auto;border:1px solid rgba(82,216,255,.3);border-radius:10px;padding:9px 12px;background:rgba(82,216,255,.1);color:#dff8ff;font-weight:700}
+    .mf-settings-note{padding-top:14px;color:#7893a8;font-size:11px;line-height:1.5}
+    .mf-reduced-motion *, .mf-reduced-motion *::before, .mf-reduced-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+  `;
+  document.head.appendChild(style);
+})();
