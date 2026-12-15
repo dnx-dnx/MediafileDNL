@@ -334,7 +334,7 @@ main{
 
 /* ============================================================
    EXPLORADOR DE CARPETAS — SOLO CAPA VISUAL
-   No cambia data-filter ni la lógica de app.js?v=1.9.7.
+   No cambia data-filter ni la lógica de app.js?v=1.9.8.
    ============================================================ */
 .folder-card{
   position:relative;
@@ -898,6 +898,26 @@ main{
   visibility:visible!important;
   transform:none!important;
 }
+
+/* Mediafile DNL 1.9.8 — accesibilidad y ajuste móvil */
+:focus-visible{
+  outline:2px solid var(--mf-cyan)!important;
+  outline-offset:3px!important;
+}
+button,[role="button"]{-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.58;cursor:not-allowed!important}
+@media(max-width:520px){
+  .topbar{padding-top:max(10px,env(safe-area-inset-top));}
+  main{padding-left:12px;padding-right:12px;}
+  .bottom-nav{bottom:max(8px,env(safe-area-inset-bottom));}
+  .hero{padding:21px 16px;border-radius:22px;}
+  .panel-head,.gallery-head{gap:10px;flex-wrap:wrap;}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto!important}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 
 </head>
@@ -1027,7 +1047,7 @@ main{
 
   <nav class="bottom-nav" aria-label="Navegación principal">
 
-    <button class="active" type="button">
+    <button id="navHome" class="active" type="button" aria-label="Inicio">
       ⌂
       <span>Inicio</span>
     </button>
